@@ -64,6 +64,23 @@ defmodule AttractorPhoenix.LLMAdapters.GeminiTest do
              })
   end
 
+  test "provider options override existing payload keys without duplicate encoded keys" do
+    assert %AttractorEx.LLM.Response{} =
+             Gemini.complete(%Request{
+               model: "gemini-2.5-pro",
+               messages: [%Message{role: :user, content: "hello"}],
+               provider_options: %{
+                 "generationConfig" => %{maxOutputTokens: 32},
+                 "labels" => %{trace_id: "trace-1"}
+               }
+             })
+
+    payload = Agent.get(GeminiTestReq, fn [payload | _rest] -> payload end)
+    assert payload.generationConfig == %{"maxOutputTokens" => 32}
+    refute Map.has_key?(payload, "generationConfig")
+    assert payload["labels"] == %{"trace_id" => "trace-1"}
+  end
+
   defp restore_env(app, key, nil), do: Application.delete_env(app, key)
   defp restore_env(app, key, value), do: Application.put_env(app, key, value)
 end

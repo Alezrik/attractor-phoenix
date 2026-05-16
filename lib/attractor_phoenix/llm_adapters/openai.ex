@@ -5,6 +5,7 @@ defmodule AttractorPhoenix.LLMAdapters.OpenAI do
 
   alias AttractorEx.LLM.{Message, MessagePart, Request, Response, StreamEvent, Usage}
   alias AttractorPhoenix.LLMAdapters.HTTP
+  alias AttractorPhoenix.LLMAdapters.Payload
   alias AttractorPhoenix.LLMSetup
 
   @endpoint "https://api.openai.com/v1/responses"
@@ -70,7 +71,7 @@ defmodule AttractorPhoenix.LLMAdapters.OpenAI do
       |> merge_reasoning(request.reasoning_effort)
       |> merge_cache(request.cache)
 
-    Map.merge(base_payload, stringify_map_keys(request.provider_options))
+    Payload.merge_provider_options(base_payload, request.provider_options)
   end
 
   defp message_to_input(%Message{role: :tool, tool_call_id: tool_call_id} = message)
@@ -150,7 +151,7 @@ defmodule AttractorPhoenix.LLMAdapters.OpenAI do
         tool
 
       %{type: "function"} = tool ->
-        stringify_map_keys(tool)
+        Payload.stringify_map_keys(tool)
 
       %{"name" => name} = tool ->
         %{
@@ -299,7 +300,7 @@ defmodule AttractorPhoenix.LLMAdapters.OpenAI do
 
   defp normalize_tool_choice(nil), do: nil
   defp normalize_tool_choice(value) when is_binary(value), do: value
-  defp normalize_tool_choice(value) when is_map(value), do: stringify_map_keys(value)
+  defp normalize_tool_choice(value) when is_map(value), do: Payload.stringify_map_keys(value)
   defp normalize_tool_choice(_value), do: nil
 
   defp merge_response_format(payload, :json) do
@@ -378,12 +379,6 @@ defmodule AttractorPhoenix.LLMAdapters.OpenAI do
     |> Enum.reject(fn {_key, value} -> is_nil(value) end)
     |> Map.new()
   end
-
-  defp stringify_map_keys(map) when is_map(map) do
-    Enum.into(map, %{}, fn {key, value} -> {to_string(key), value} end)
-  end
-
-  defp stringify_map_keys(value), do: value
 
   defp empty_to_nil([]), do: nil
   defp empty_to_nil(value), do: value

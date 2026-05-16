@@ -5,6 +5,7 @@ defmodule AttractorPhoenix.LLMAdapters.Anthropic do
 
   alias AttractorEx.LLM.{Message, MessagePart, Request, Response, StreamEvent, Usage}
   alias AttractorPhoenix.LLMAdapters.HTTP
+  alias AttractorPhoenix.LLMAdapters.Payload
   alias AttractorPhoenix.LLMSetup
 
   @endpoint "https://api.anthropic.com/v1/messages"
@@ -64,6 +65,8 @@ defmodule AttractorPhoenix.LLMAdapters.Anthropic do
       |> Enum.reject(&(&1.role in [:system, :developer]))
       |> Enum.map(&message_to_input(&1, request.cache))
 
+    tool_choice = normalize_tool_choice(request.tool_choice)
+
     %{
       model: request.model,
       messages: messages,
@@ -73,10 +76,10 @@ defmodule AttractorPhoenix.LLMAdapters.Anthropic do
     |> maybe_put(:temperature, request.temperature)
     |> maybe_put(:top_p, request.top_p)
     |> maybe_put(:stop_sequences, empty_to_nil(request.stop_sequences))
-    |> maybe_put(:tools, build_tools(request.tools))
-    |> maybe_put(:tool_choice, normalize_tool_choice(request.tool_choice))
+    |> maybe_put(:tools, build_tools(request.tools, request.tool_choice))
+    |> maybe_put(:tool_choice, tool_choice)
     |> merge_response_format(request.response_format)
-    |> Map.merge(stringify_map_keys(request.provider_options))
+    |> Payload.merge_provider_options(request.provider_options)
   end
 
   defp message_to_input(%Message{} = message, cache) do
@@ -139,9 +142,10 @@ defmodule AttractorPhoenix.LLMAdapters.Anthropic do
   defp content_block(%{"type" => _type} = part), do: content_block(normalize_message_part(part))
   defp content_block(_part), do: nil
 
-  defp build_tools([]), do: nil
+  defp build_tools(_tools, "none"), do: nil
+  defp build_tools([], _tool_choice), do: nil
 
-  defp build_tools(tools) when is_list(tools) do
+  defp build_tools(tools, _tool_choice) when is_list(tools) do
     Enum.map(tools, fn tool ->
       %{
         "name" => Map.get(tool, "name") || Map.get(tool, :name),
@@ -153,13 +157,13 @@ defmodule AttractorPhoenix.LLMAdapters.Anthropic do
     end)
   end
 
-  defp build_tools(_tools), do: nil
+  defp build_tools(_tools, _tool_choice), do: nil
 
   defp normalize_tool_choice(nil), do: nil
   defp normalize_tool_choice("auto"), do: %{"type" => "auto"}
-  defp normalize_tool_choice("none"), do: %{"type" => "auto"}
+  defp normalize_tool_choice("none"), do: nil
   defp normalize_tool_choice("required"), do: %{"type" => "any"}
-  defp normalize_tool_choice(value) when is_map(value), do: stringify_map_keys(value)
+  defp normalize_tool_choice(value) when is_map(value), do: Payload.stringify_map_keys(value)
   defp normalize_tool_choice(_value), do: nil
 
   defp merge_response_format(payload, :json) do
@@ -324,12 +328,6 @@ defmodule AttractorPhoenix.LLMAdapters.Anthropic do
 
   defp empty_to_nil([]), do: nil
   defp empty_to_nil(value), do: value
-
-  defp stringify_map_keys(map) when is_map(map) do
-    Enum.into(map, %{}, fn {key, value} -> {to_string(key), value} end)
-  end
-
-  defp stringify_map_keys(value), do: value
 
   defp blank_to_nil(value) do
     trimmed = value |> to_string() |> String.trim()

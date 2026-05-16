@@ -26,6 +26,60 @@ import {hooks as colocatedHooks} from "phoenix-colocated/attractor_phoenix"
 import {PipelineBuilder} from "./pipeline_builder"
 import topbar from "../vendor/topbar"
 
+const ThemeController = {
+  storageKey: "phx:theme",
+
+  init() {
+    if (!document.documentElement.hasAttribute("data-theme")) {
+      this.setTheme(this.storedTheme() || "system")
+    }
+
+    window.addEventListener("storage", event => {
+      if (event.key === this.storageKey) this.setTheme(event.newValue || "system")
+    })
+
+    window.addEventListener("phx:set-theme", event => {
+      this.setTheme(event.target?.dataset?.phxTheme || "system")
+    })
+  },
+
+  storedTheme() {
+    try {
+      return window.localStorage.getItem(this.storageKey)
+    } catch (_error) {
+      return null
+    }
+  },
+
+  setTheme(theme) {
+    if (theme === "system") {
+      this.removeStoredTheme()
+      document.documentElement.removeAttribute("data-theme")
+    } else {
+      this.storeTheme(theme)
+      document.documentElement.setAttribute("data-theme", theme)
+    }
+  },
+
+  storeTheme(theme) {
+    try {
+      window.localStorage.setItem(this.storageKey, theme)
+    } catch (_error) {
+      // Theme switching still works for the current page when storage is unavailable.
+    }
+  },
+
+  removeStoredTheme() {
+    try {
+      window.localStorage.removeItem(this.storageKey)
+    } catch (_error) {
+      // Private or embedded browsing contexts can reject localStorage access.
+    }
+  },
+}
+
+ThemeController.init()
+
 const CreateProgressTimer = {
   mounted() {
     this.secondsEl = this.el.querySelector("[data-create-elapsed]")

@@ -88,6 +88,23 @@ defmodule AttractorPhoenix.LLMAdapters.OpenAITest do
              })
   end
 
+  test "provider options override existing payload keys without duplicate encoded keys" do
+    assert %AttractorEx.LLM.Response{} =
+             OpenAI.complete(%Request{
+               model: "gpt-4.1-mini",
+               messages: [%Message{role: :user, content: "hi"}],
+               provider_options: %{
+                 "model" => "gpt-4.1",
+                 "metadata" => %{trace_id: "trace-1"}
+               }
+             })
+
+    payload = last_payload()
+    assert payload.model == "gpt-4.1"
+    refute Map.has_key?(payload, "model")
+    assert payload["metadata"] == %{"trace_id" => "trace-1"}
+  end
+
   defp last_payload do
     Agent.get(OpenAITestReq, fn [payload | _rest] -> payload end)
   end

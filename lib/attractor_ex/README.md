@@ -179,6 +179,13 @@ Included native adapters under `lib/attractor_phoenix/llm_adapters/`:
 2. `anthropic.ex` for Anthropic Messages API request/stream translation
 3. `gemini.ex` for Gemini generate/stream content translation
 
+Native adapter payloads canonicalize `provider_options` onto existing
+provider-native payload keys before JSON encoding, so atom/string key collisions
+override the intended field instead of emitting duplicate JSON keys. The
+Anthropic adapter also treats `tool_choice: "none"` as an explicit no-tools
+request by omitting tool definitions and tool choice metadata from the outbound
+Messages API payload.
+
 Example backend module:
 
 ```elixir
