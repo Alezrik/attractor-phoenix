@@ -5,6 +5,7 @@ defmodule AttractorPhoenix.LLMAdapters.Gemini do
 
   alias AttractorEx.LLM.{Message, MessagePart, Request, Response, StreamEvent, Usage}
   alias AttractorPhoenix.LLMAdapters.HTTP
+  alias AttractorPhoenix.LLMAdapters.Payload
   alias AttractorPhoenix.LLMSetup
 
   @base_url "https://generativelanguage.googleapis.com/v1beta/models"
@@ -74,7 +75,7 @@ defmodule AttractorPhoenix.LLMAdapters.Gemini do
     |> maybe_put(:tools, build_tools(request.tools))
     |> maybe_put(:toolConfig, normalize_tool_choice(request.tool_choice))
     |> maybe_put(:cachedContent, request.cache && (request.cache["key"] || request.cache[:key]))
-    |> Map.merge(stringify_map_keys(request.provider_options))
+    |> Payload.merge_provider_options(request.provider_options)
   end
 
   defp message_to_input(%Message{} = message) do
@@ -179,7 +180,7 @@ defmodule AttractorPhoenix.LLMAdapters.Gemini do
   defp normalize_tool_choice("auto"), do: %{functionCallingConfig: %{mode: "AUTO"}}
   defp normalize_tool_choice("required"), do: %{functionCallingConfig: %{mode: "ANY"}}
   defp normalize_tool_choice("none"), do: %{functionCallingConfig: %{mode: "NONE"}}
-  defp normalize_tool_choice(value) when is_map(value), do: stringify_map_keys(value)
+  defp normalize_tool_choice(value) when is_map(value), do: Payload.stringify_map_keys(value)
   defp normalize_tool_choice(_value), do: nil
 
   defp merge_response_format(config, :json),
@@ -289,12 +290,6 @@ defmodule AttractorPhoenix.LLMAdapters.Gemini do
 
   defp empty_to_nil([]), do: nil
   defp empty_to_nil(value), do: value
-
-  defp stringify_map_keys(map) when is_map(map) do
-    Enum.into(map, %{}, fn {key, value} -> {to_string(key), value} end)
-  end
-
-  defp stringify_map_keys(value), do: value
 
   defp normalize_result({:ok, %Response{} = response}), do: response
   defp normalize_result({:error, _reason} = error), do: error

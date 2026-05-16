@@ -25,7 +25,7 @@ defmodule AttractorEx.InterviewerServerTest do
       )
 
     parent = self()
-    node = %Node{id: "gate", attrs: %{"prompt" => "Approve release?", "human.timeout" => 20}}
+    node = %Node{id: "gate", attrs: %{"prompt" => "Approve release?", "human.timeout" => "1s"}}
     choices = [%{key: "A", label: "Approve", to: "done"}]
 
     pid =
@@ -120,7 +120,7 @@ defmodule AttractorEx.InterviewerServerTest do
       )
 
     parent = self()
-    node = %Node{id: "gate", attrs: %{"prompt" => "Choose", "human.timeout" => "5ms"}}
+    node = %Node{id: "gate", attrs: %{"prompt" => "Choose", "human.timeout" => "1s"}}
 
     pid =
       spawn(fn ->
@@ -163,8 +163,7 @@ defmodule AttractorEx.InterviewerServerTest do
         )
       end)
 
-    Process.sleep(10)
-    Process.exit(timeout_pid, :kill)
+    stop_waiting_interviewer(timeout_pid, manager, "server-list", "fallback")
   end
 
   test "server interviewer infers yes/no question types and normalizes boolean answers", %{
@@ -180,7 +179,7 @@ defmodule AttractorEx.InterviewerServerTest do
 
     parent = self()
 
-    node = %Node{id: "gate", attrs: %{"prompt" => "Ship it?", "human.timeout" => "5ms"}}
+    node = %Node{id: "gate", attrs: %{"prompt" => "Ship it?", "human.timeout" => "1s"}}
 
     choices = [
       %{key: "Y", label: "[Y] Yes", to: "done"},
@@ -298,7 +297,7 @@ defmodule AttractorEx.InterviewerServerTest do
       )
 
     parent = self()
-    node = %Node{id: "gate", attrs: %{"prompt" => "Explain", "human.timeout" => "5ms"}}
+    node = %Node{id: "gate", attrs: %{"prompt" => "Explain", "human.timeout" => "1s"}}
 
     pid =
       spawn(fn ->
@@ -342,7 +341,7 @@ defmodule AttractorEx.InterviewerServerTest do
 
     node = %Node{
       id: "gate",
-      attrs: %{"prompt" => "Choose", "human.timeout" => "5ms", "human.multiple" => "yes"}
+      attrs: %{"prompt" => "Choose", "human.timeout" => "1s", "human.multiple" => "yes"}
     }
 
     choices = [
@@ -787,8 +786,7 @@ defmodule AttractorEx.InterviewerServerTest do
           )
         end)
 
-      Process.sleep(10)
-      Process.exit(pid, :kill)
+      stop_waiting_interviewer(pid, manager, "server-time-units", "gate-#{timeout}")
     end
   end
 
@@ -812,8 +810,7 @@ defmodule AttractorEx.InterviewerServerTest do
         )
       end)
 
-    Process.sleep(10)
-    Process.exit(pid, :kill)
+    stop_waiting_interviewer(pid, manager, "server-day-time-unit", "gate-1d")
   end
 
   test "server interviewer falls back to default timeout when none is configured", %{
@@ -838,8 +835,7 @@ defmodule AttractorEx.InterviewerServerTest do
         )
       end)
 
-    Process.sleep(10)
-    Process.exit(pid, :kill)
+    stop_waiting_interviewer(pid, manager, "server-default-timeout", "gate-default")
   end
 
   defp wait_until(fun, attempts \\ 50)
@@ -855,5 +851,18 @@ defmodule AttractorEx.InterviewerServerTest do
         10 -> wait_until(fun, attempts - 1)
       end
     end
+  end
+
+  defp stop_waiting_interviewer(pid, manager, pipeline_id, question_id) do
+    wait_until(fn ->
+      case Manager.pending_questions(manager, pipeline_id) do
+        {:ok, questions} -> Enum.any?(questions, &(&1.id == question_id))
+        _ -> false
+      end
+    end)
+
+    ref = Process.monitor(pid)
+    Process.exit(pid, :kill)
+    assert_receive {:DOWN, ^ref, :process, ^pid, :killed}
   end
 end

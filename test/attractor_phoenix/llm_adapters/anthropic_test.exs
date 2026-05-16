@@ -67,6 +67,38 @@ defmodule AttractorPhoenix.LLMAdapters.AnthropicTest do
              })
   end
 
+  test "provider options override existing payload keys without duplicate encoded keys" do
+    assert %AttractorEx.LLM.Response{} =
+             Anthropic.complete(%Request{
+               model: "claude-opus-4-1",
+               messages: [%Message{role: :user, content: "hello"}],
+               max_tokens: 128,
+               provider_options: %{
+                 "max_tokens" => 256,
+                 "metadata" => %{trace_id: "trace-1"}
+               }
+             })
+
+    payload = Agent.get(AnthropicTestReq, fn [payload | _rest] -> payload end)
+    assert payload.max_tokens == 256
+    refute Map.has_key?(payload, "max_tokens")
+    assert payload["metadata"] == %{"trace_id" => "trace-1"}
+  end
+
+  test "tool choice none omits Anthropic tools instead of falling back to auto" do
+    assert %AttractorEx.LLM.Response{} =
+             Anthropic.complete(%Request{
+               model: "claude-opus-4-1",
+               messages: [%Message{role: :user, content: "hello"}],
+               tools: [%{"name" => "read_file"}],
+               tool_choice: "none"
+             })
+
+    payload = Agent.get(AnthropicTestReq, fn [payload | _rest] -> payload end)
+    refute Map.has_key?(payload, :tools)
+    refute Map.has_key?(payload, :tool_choice)
+  end
+
   defp restore_env(app, key, nil), do: Application.delete_env(app, key)
   defp restore_env(app, key, value), do: Application.put_env(app, key, value)
 end

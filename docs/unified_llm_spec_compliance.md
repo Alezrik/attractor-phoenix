@@ -43,7 +43,7 @@ Legend: `implemented`, `partial`, `not implemented`.
 | `4. Generation and Streaming` | `implemented` | Low-level `complete`/raw `stream`, resolved-request helpers, stream accumulation, `generate_object`, `stream_object`, and incremental `stream_object_deltas` JSON streaming are implemented. Native OpenAI, Anthropic, and Gemini adapters now translate both non-streaming and streaming flows. |
 | `5. Tool Calling` | `partial` | Request/response fields support tool call payload transfer. Automatic high-level multi-step tool loop at this SDK layer is not implemented here (handled in agent session layer). |
 | `6. Error Handling and Retry` | `implemented` | `AttractorEx.LLM.Error` and `AttractorEx.LLM.RetryPolicy` provide typed provider/transport errors, retryability metadata, backoff, and `retry-after` handling at the client layer. |
-| `7. Provider Adapter Contract` | `implemented` | Adapter behavior contract (`complete`, optional `stream`) is exercised by concrete OpenAI, Anthropic, and Gemini adapters with normalized text, tool-call, reasoning, usage, and cache-hook translation. |
+| `7. Provider Adapter Contract` | `implemented` | Adapter behavior contract (`complete`, optional `stream`) is exercised by concrete OpenAI, Anthropic, and Gemini adapters with normalized text, tool-call, reasoning, usage, cache-hook translation, provider-option key canonicalization, and provider-specific no-tools handling. |
 | `8. Definition of Done` | `partial` | Core routing/middleware coverage now includes native adapters, retries, cache hooks, stream accumulation, JSON object helpers, and incremental object streaming. Remaining gaps are mostly around exhaustive multimodal/provider parity rather than missing primitives. |
 
 ## Verified Behaviors (with tests)
@@ -61,6 +61,8 @@ Legend: `implemented`, `partial`, `not implemented`.
 11. Incremental `:object_delta` streaming for NDJSON/full-document streams.
 12. Typed retry/error normalization with retryable adapter failures.
 13. Native OpenAI, Anthropic, and Gemini request/stream translation coverage.
+14. Provider options override top-level native payload fields without atom/string duplicate JSON keys.
+15. Anthropic `tool_choice: "none"` omits tool definitions rather than falling back to automatic tool use.
 
 ## Known Gaps vs Spec
 
